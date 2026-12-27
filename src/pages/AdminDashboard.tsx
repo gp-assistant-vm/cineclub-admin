@@ -98,7 +98,7 @@ export const AdminDashboard = ({
       `,
     });
     if (res.ok) {
-      notify(`Invite email sent to ${email} via Resend!`);
+      notify(`Invite email sent to ${email}!`);
     } else {
       notify(`Invite saved! Resend note: ${res.error}`);
     }
@@ -191,7 +191,7 @@ export const AdminDashboard = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <Film size={20} color="#f5c518" />
             <Text variant="h2">CineClub Admin</Text>
-            <StatusStamp label="LIVE DB + RESEND" tone="sage" />
+            <StatusStamp label="LIVE DB + EMAIL" tone="sage" />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Button title="Refresh" size="s" variant="secondary" icon={<RefreshCw size={14} />} onClick={refreshAll} />
