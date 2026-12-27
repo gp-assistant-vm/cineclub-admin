@@ -22,6 +22,7 @@ import {
   Text,
   TextInput,
 } from '~/components';
+import { useI18n } from '~/i18n';
 import {
   addInviteEmail,
   createMovie,
@@ -47,6 +48,7 @@ export const AdminDashboard = ({
   adminEmail: string;
   onLogout: () => void;
 }) => {
+  const { lang, setLang, t } = useI18n();
   const [tab, setTab] = useState<AdminTab>('invites');
   const [invites, setInvites] = useState<InvitedEmail[]>([]);
   const [movies, setMovies] = useState<MovieEventRow[]>([]);
@@ -90,12 +92,12 @@ export const AdminDashboard = ({
     const res = await sendEmailViaResend({
       to: email,
       subject: 'CineClub Screening Invitation',
-      html: `<p>Hi! You are invited to CineClub movie screenings.</p><p>Open your invite: <a href="${inviteLink}">${inviteLink}</a></p>`,
+      html: `<p>Hola! Estás invitado a las funciones de CineClub.</p><p>Abre tu invitación: <a href="${inviteLink}">${inviteLink}</a></p>`,
     });
     if (res.ok) {
-      notify(`Invite email sent to ${email}!`);
+      notify(t('invites.sentToast', { email }));
     } else {
-      notify(`Invite saved! Resend note: ${res.error}`);
+      notify(`Error: ${res.error}`);
     }
   };
 
@@ -138,7 +140,8 @@ export const AdminDashboard = ({
 
   const handleSaveMovie = async (e: FormEvent) => {
     e.preventDefault();
-    const dayPrefix = mDay === 'today' ? 'Today' : mDay === 'tomorrow' ? 'Tomorrow' : 'Weekend';
+    const dayPrefix =
+      mDay === 'today' ? t('movies.dayToday') : mDay === 'tomorrow' ? t('movies.dayTomorrow') : t('movies.dayWeekend');
     const schedules = [{ day: mDay, time: mTime, label: `${dayPrefix} ${mTime}` }];
 
     const enriched = await enrichMovieMedia(mTitle.trim(), mPoster.trim());
@@ -157,7 +160,7 @@ export const AdminDashboard = ({
         schedules,
       });
       if (error) return notify(`Error: ${error}`);
-      notify(`Updated "${mTitle}" with media`);
+      notify(`${mTitle} ✓`);
     } else {
       const { error } = await createMovie({
         title: mTitle.trim(),
@@ -169,13 +172,13 @@ export const AdminDashboard = ({
         host_email: adminEmail,
       });
       if (error) return notify(`Error: ${error}`);
-      notify(`Created "${mTitle}" with auto-enriched media`);
+      notify(`${mTitle} ✓`);
     }
     setMovieModalOpen(false);
     await refreshAll();
   };
 
-  if (loading) return <SpinnerScreen message="Loading CineClub Admin..." />;
+  if (loading) return <SpinnerScreen message={t('admin.loading')} />;
 
   const movieTitleById = new Map(movies.map((m) => [m.id, m.title]));
 
@@ -185,12 +188,20 @@ export const AdminDashboard = ({
         <div className="admin-header-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <Film size={20} color="#f5c518" />
-            <Text variant="h2">CineClub Admin</Text>
-            <StatusStamp label="LIVE DB + EMAIL" tone="sage" />
+            <Text variant="h2">{t('admin.title')}</Text>
+            <StatusStamp label={t('admin.badge')} tone="sage" />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Button title="Refresh" size="s" variant="secondary" icon={<RefreshCw size={14} />} onClick={refreshAll} />
-            <Button title="Sign Out" size="s" variant="ghost" icon={<LogOut size={14} />} onClick={onLogout} />
+            <button
+              type="button"
+              className="cc-filter-pill"
+              style={{ padding: '4px 9px', fontSize: '0.72rem' }}
+              onClick={() => setLang(lang === 'es' ? 'en' : 'es')}
+            >
+              {lang.toUpperCase()}
+            </button>
+            <Button title={t('admin.refresh')} size="s" variant="secondary" icon={<RefreshCw size={14} />} onClick={refreshAll} />
+            <Button title={t('admin.signOut')} size="s" variant="ghost" icon={<LogOut size={14} />} onClick={onLogout} />
           </div>
         </div>
       </header>
@@ -198,28 +209,28 @@ export const AdminDashboard = ({
       <Page>
         <div className="admin-stats-grid">
           <Card elevated>
-            <Text variant="eyebrow" muted>Invited Users</Text>
+            <Text variant="eyebrow" muted>{t('stats.invites')}</Text>
             <Text variant="h1" accent style={{ marginTop: '4px' }}>{invites.length}</Text>
           </Card>
           <Card elevated>
-            <Text variant="eyebrow" muted>Movie Events</Text>
+            <Text variant="eyebrow" muted>{t('stats.movies')}</Text>
             <Text variant="h1" accent style={{ marginTop: '4px' }}>{movies.length}</Text>
           </Card>
           <Card elevated>
-            <Text variant="eyebrow" muted>Seat Reservations</Text>
+            <Text variant="eyebrow" muted>{t('stats.reservations')}</Text>
             <Text variant="h1" accent style={{ marginTop: '4px' }}>{reservations.length}</Text>
           </Card>
         </div>
 
         <div className="admin-tabs">
           <button type="button" className={`cc-filter-pill ${tab === 'invites' ? 'active' : ''}`} onClick={() => setTab('invites')}>
-            <Users size={14} /> Invites ({invites.length})
+            <Users size={14} /> {t('tabs.invites')} ({invites.length})
           </button>
           <button type="button" className={`cc-filter-pill ${tab === 'movies' ? 'active' : ''}`} onClick={() => setTab('movies')}>
-            <Film size={14} /> Movies ({movies.length})
+            <Film size={14} /> {t('tabs.movies')} ({movies.length})
           </button>
           <button type="button" className={`cc-filter-pill ${tab === 'reservations' ? 'active' : ''}`} onClick={() => setTab('reservations')}>
-            <Ticket size={14} /> Reservations ({reservations.length})
+            <Ticket size={14} /> {t('tabs.reservations')} ({reservations.length})
           </button>
         </div>
 
@@ -229,15 +240,15 @@ export const AdminDashboard = ({
               <form onSubmit={handleAddInvite} style={{ display: 'flex', gap: '10px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
                 <div style={{ flex: 1, minWidth: '220px' }}>
                   <TextInput
-                    label="Invite Email Address"
+                    label={t('invites.label')}
                     type="email"
                     required
-                    placeholder="friend@example.com"
+                    placeholder={t('invites.placeholder')}
                     value={newInviteEmail}
                     onChange={(e) => setNewInviteEmail(e.target.value)}
                   />
                 </div>
-                <Button type="submit" title="Invite & Send Email" icon={<UserPlus size={16} />} />
+                <Button type="submit" title={t('invites.submitBtn')} icon={<UserPlus size={16} />} />
               </form>
             </Card>
 
@@ -253,41 +264,41 @@ export const AdminDashboard = ({
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                           <Text variant="h3">{inv.full_name || inv.email}</Text>
                           <StatusStamp
-                            label={inv.status === 'active' ? 'ACTIVE' : 'PENDING'}
+                            label={inv.status === 'active' ? t('invites.statusActive') : t('invites.statusPending')}
                             tone={inv.status === 'active' ? 'sage' : 'accent'}
                           />
                         </div>
                         <Text variant="caption" muted>
-                          {inv.email} • Invited by {inv.invited_by || 'admin'}
+                          {inv.email} • {t('invites.invitedBy')} {inv.invited_by || 'admin'}
                         </Text>
                       </div>
                       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                         <Button
-                          title="Copy Link"
+                          title={t('invites.copyBtn')}
                           size="s"
                           variant="secondary"
                           icon={<Copy size={14} />}
                           onClick={async () => {
                             await navigator.clipboard.writeText(inviteLink);
-                            notify(`Copied invite link for ${inv.email}`);
+                            notify(t('invites.copiedToast', { email: inv.email }));
                           }}
                         />
                         <Button
-                          title="Send Email"
+                          title={t('invites.sendEmailBtn')}
                           size="s"
                           variant="secondary"
                           icon={<Mail size={14} />}
                           onClick={() => sendInviteEmail(inv.email, inviteLink)}
                         />
                         <Button
-                          title="Remove"
+                          title={t('invites.removeBtn')}
                           size="s"
                           variant="ghost"
                           icon={<Trash2 size={14} />}
                           onClick={async () => {
                             await removeInviteEmail(inv.email);
                             await refreshAll();
-                            notify(`Removed ${inv.email}`);
+                            notify(t('invites.removedToast', { email: inv.email }));
                           }}
                         />
                       </div>
@@ -302,7 +313,7 @@ export const AdminDashboard = ({
         {tab === 'movies' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <Button title="Add Movie Event" icon={<Plus size={16} />} onClick={openCreateMovie} />
+              <Button title={t('movies.addBtn')} icon={<Plus size={16} />} onClick={openCreateMovie} />
             </div>
 
             <div className="admin-list">
@@ -314,24 +325,24 @@ export const AdminDashboard = ({
                       <div style={{ minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                           <Text variant="h3">{m.title}</Text>
-                          {m.trailer_url && <StatusStamp label="TRAILER READY" tone="sage" />}
+                          {m.trailer_url && <StatusStamp label={t('movies.trailerReady')} tone="sage" />}
                         </div>
                         <Text variant="caption" muted>
-                          {m.genre} • {m.schedules.map((s) => s.label).join(', ')} • Host: {m.host_name}
+                          {m.genre} • {m.schedules.map((s) => s.label).join(', ')} • {m.host_name}
                         </Text>
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: '6px' }}>
-                      <Button title="Edit" size="s" variant="secondary" icon={<Pencil size={14} />} onClick={() => openEditMovie(m)} />
+                      <Button title={t('movies.editBtn')} size="s" variant="secondary" icon={<Pencil size={14} />} onClick={() => openEditMovie(m)} />
                       <Button
-                        title="Delete"
+                        title={t('movies.deleteBtn')}
                         size="s"
                         variant="ghost"
                         icon={<Trash2 size={14} />}
                         onClick={async () => {
                           await deleteMovie(m.id);
                           await refreshAll();
-                          notify(`Deleted "${m.title}"`);
+                          notify(`${m.title} ✓`);
                         }}
                       />
                     </div>
@@ -346,7 +357,7 @@ export const AdminDashboard = ({
           <div className="admin-list">
             {reservations.length === 0 ? (
               <Card style={{ textAlign: 'center', padding: '28px' }}>
-                <Text variant="body" muted>No seat reservations recorded yet.</Text>
+                <Text variant="body" muted>{t('reservations.empty')}</Text>
               </Card>
             ) : (
               reservations.map((r) => (
@@ -355,7 +366,7 @@ export const AdminDashboard = ({
                     <div>
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                         <Text variant="h3">{movieTitleById.get(r.movie_id) || r.movie_id}</Text>
-                        <StatusStamp label={`Seat ${r.seat_id}`} tone="accent" />
+                        <StatusStamp label={`${t('reservations.seat')} ${r.seat_id}`} tone="accent" />
                         <StatusStamp label={r.booking_ref} tone="sage" />
                       </div>
                       <Text variant="caption" muted style={{ marginTop: '4px' }}>
@@ -363,14 +374,14 @@ export const AdminDashboard = ({
                       </Text>
                     </div>
                     <Button
-                      title="Release"
+                      title={t('reservations.releaseBtn')}
                       size="s"
                       variant="ghost"
                       icon={<Trash2 size={14} />}
                       onClick={async () => {
                         await deleteReservation(r.id);
                         await refreshAll();
-                        notify(`Released seat ${r.seat_id}`);
+                        notify(`${r.seat_id} ✓`);
                       }}
                     />
                   </div>
@@ -384,14 +395,14 @@ export const AdminDashboard = ({
       <BottomSheetModal
         open={movieModalOpen}
         onClose={() => setMovieModalOpen(false)}
-        title={editingMovie ? 'Edit Movie Event' : 'Add Movie Event'}
-        eyebrow="CATALOG MANAGEMENT"
+        title={editingMovie ? t('movies.modalEditTitle') : t('movies.modalAddTitle')}
+        eyebrow={t('movies.modalEyebrow')}
       >
         <form onSubmit={handleSaveMovie} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <TextInput label="Title" required value={mTitle} onChange={(e) => setMTitle(e.target.value)} />
+          <TextInput label={t('movies.fieldTitle')} required value={mTitle} onChange={(e) => setMTitle(e.target.value)} />
           <div className="cc-two-col">
             <label className="cc-select-field">
-              <span>Genre</span>
+              <span>{t('movies.fieldGenre')}</span>
               <select value={mGenre} onChange={(e) => setMGenre(e.target.value)}>
                 <option value="Action">Action</option>
                 <option value="Sci-Fi">Sci-Fi</option>
@@ -403,23 +414,23 @@ export const AdminDashboard = ({
               </select>
             </label>
             <label className="cc-select-field">
-              <span>Day</span>
+              <span>{t('movies.fieldDay')}</span>
               <select value={mDay} onChange={(e) => setMDay(e.target.value as 'today' | 'tomorrow' | 'weekend')}>
-                <option value="today">Today</option>
-                <option value="tomorrow">Tomorrow</option>
-                <option value="weekend">Weekend</option>
+                <option value="today">{t('movies.dayToday')}</option>
+                <option value="tomorrow">{t('movies.dayTomorrow')}</option>
+                <option value="weekend">{t('movies.dayWeekend')}</option>
               </select>
             </label>
           </div>
-          <TextInput label="Showtime (24h)" type="time" required value={mTime} onChange={(e) => setMTime(e.target.value)} />
-          <TextInput label="Poster URL (optional — auto-enriched if blank)" type="url" value={mPoster} onChange={(e) => setMPoster(e.target.value)} placeholder="https://..." />
+          <TextInput label={t('movies.fieldTime')} type="time" required value={mTime} onChange={(e) => setMTime(e.target.value)} />
+          <TextInput label={t('movies.fieldPoster')} type="url" value={mPoster} onChange={(e) => setMPoster(e.target.value)} placeholder="https://..." />
           <label className="cc-select-field">
-            <span>Description</span>
+            <span>{t('movies.fieldDesc')}</span>
             <textarea rows={2} value={mDesc} onChange={(e) => setMDesc(e.target.value)} />
           </label>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-            <Button title="Cancel" variant="secondary" onClick={() => setMovieModalOpen(false)} />
-            <Button type="submit" title="Save & Enrich Media" />
+            <Button title={t('movies.cancelBtn')} variant="secondary" onClick={() => setMovieModalOpen(false)} />
+            <Button type="submit" title={t('movies.saveBtn')} />
           </div>
         </form>
       </BottomSheetModal>
