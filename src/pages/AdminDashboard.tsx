@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Film, LogOut, Pencil, Plus, RefreshCw, Ticket, Trash2, UserPlus, Users } from 'lucide-react';
+import {
+  Copy,
+  Film,
+  LogOut,
+  Mail,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Ticket,
+  Trash2,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import {
   BottomSheetModal,
   Button,
@@ -15,6 +27,7 @@ import {
   createMovie,
   deleteMovie,
   deleteReservation,
+  enrichMovieMedia,
   listInvitedEmails,
   listMovies,
   listReservations,
@@ -24,6 +37,7 @@ import {
 import type { InvitedEmail, MovieEventRow, ReservationRow } from '~/types';
 
 type AdminTab = 'invites' | 'movies' | 'reservations';
+const WEB_APP_URL = 'https://cineclub-web.vercel.app';
 
 export const AdminDashboard = ({
   adminEmail,
@@ -39,10 +53,8 @@ export const AdminDashboard = ({
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState('');
 
-  // Invite form
   const [newInviteEmail, setNewInviteEmail] = useState('');
 
-  // Movie modal
   const [editingMovie, setEditingMovie] = useState<MovieEventRow | null>(null);
   const [movieModalOpen, setMovieModalOpen] = useState(false);
   const [mTitle, setMTitle] = useState('');
@@ -83,7 +95,7 @@ export const AdminDashboard = ({
     }
     setNewInviteEmail('');
     await refreshAll();
-    notify('Invitation added to allowlist!');
+    notify('Invitation created! Copy or send the invite link below.');
   };
 
   const openCreateMovie = () => {
@@ -113,29 +125,35 @@ export const AdminDashboard = ({
     const dayPrefix = mDay === 'today' ? 'Today' : mDay === 'tomorrow' ? 'Tomorrow' : 'Weekend';
     const schedules = [{ day: mDay, time: mTime, label: `${dayPrefix} ${mTime}` }];
 
+    const enriched = await enrichMovieMedia(mTitle.trim(), mPoster.trim());
+    const finalPoster =
+      enriched.posterUrl ||
+      editingMovie?.poster_url ||
+      'https://is1-ssl.mzstatic.com/image/thumb/Video125/v4/54/a7/d1/54a7d1e1-3e3f-9d90-2413-02f1098229d5/contsched.wryxhjzk.lsr/400x600bb.jpg';
+
     if (editingMovie) {
       const { error } = await updateMovie(editingMovie.id, {
         title: mTitle.trim(),
         genre: mGenre,
         description: mDesc.trim(),
-        poster_url: mPoster.trim() || editingMovie.poster_url,
+        poster_url: finalPoster,
+        trailer_url: enriched.trailerUrl || editingMovie.trailer_url || '',
         schedules,
       });
       if (error) return notify(`Error: ${error}`);
-      notify(`Updated "${mTitle}"`);
+      notify(`Updated "${mTitle}" with media`);
     } else {
       const { error } = await createMovie({
         title: mTitle.trim(),
         genre: mGenre,
         description: mDesc.trim(),
-        poster_url:
-          mPoster.trim() ||
-          'https://is1-ssl.mzstatic.com/image/thumb/Video125/v4/54/a7/d1/54a7d1e1-3e3f-9d90-2413-02f1098229d5/contsched.wryxhjzk.lsr/400x600bb.jpg',
+        poster_url: finalPoster,
+        trailer_url: enriched.trailerUrl,
         schedules,
         host_email: adminEmail,
       });
       if (error) return notify(`Error: ${error}`);
-      notify(`Created "${mTitle}"`);
+      notify(`Created "${mTitle}" with auto-enriched media`);
     }
     setMovieModalOpen(false);
     await refreshAll();
@@ -164,7 +182,7 @@ export const AdminDashboard = ({
       <Page>
         <div className="admin-stats-grid">
           <Card elevated>
-            <Text variant="eyebrow" muted>Invited Emails</Text>
+            <Text variant="eyebrow" muted>Invited Users</Text>
             <Text variant="h1" accent style={{ marginTop: '4px' }}>{invites.length}</Text>
           </Card>
           <Card elevated>
@@ -203,34 +221,63 @@ export const AdminDashboard = ({
                     onChange={(e) => setNewInviteEmail(e.target.value)}
                   />
                 </div>
-                <Button type="submit" title="Add Invite" icon={<UserPlus size={16} />} />
+                <Button type="submit" title="Create Invite Link" icon={<UserPlus size={16} />} />
               </form>
             </Card>
 
             <div className="admin-list">
-              {invites.map((inv) => (
-                <Card key={inv.email} elevated>
-                  <div className="admin-row">
-                    <div>
-                      <Text variant="h3">{inv.email}</Text>
-                      <Text variant="caption" muted>
-                        Invited by {inv.invited_by || 'admin'} • {new Date(inv.created_at).toLocaleDateString()}
-                      </Text>
+              {invites.map((inv) => {
+                const inviteLink = inv.invite_token
+                  ? `${WEB_APP_URL}/?invite=${inv.invite_token}`
+                  : WEB_APP_URL;
+                return (
+                  <Card key={inv.email} elevated>
+                    <div className="admin-row">
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <Text variant="h3">{inv.full_name || inv.email}</Text>
+                          <StatusStamp
+                            label={inv.status === 'active' ? 'ACTIVE' : 'PENDING'}
+                            tone={inv.status === 'active' ? 'sage' : 'accent'}
+                          />
+                        </div>
+                        <Text variant="caption" muted>
+                          {inv.email} • Invited by {inv.invited_by || 'admin'}
+                        </Text>
+                      </div>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                        <Button
+                          title="Copy Link"
+                          size="s"
+                          variant="secondary"
+                          icon={<Copy size={14} />}
+                          onClick={async () => {
+                            await navigator.clipboard.writeText(inviteLink);
+                            notify(`Copied invite link for ${inv.email}`);
+                          }}
+                        />
+                        <a
+                          href={`mailto:${inv.email}?subject=${encodeURIComponent('You are invited to CineClub!')}&body=${encodeURIComponent(`Hi! Accept your CineClub invitation and complete your profile here:\n${inviteLink}`)}`}
+                          style={{ textDecoration: 'none' }}
+                        >
+                          <Button title="Email" size="s" variant="secondary" icon={<Mail size={14} />} />
+                        </a>
+                        <Button
+                          title="Remove"
+                          size="s"
+                          variant="ghost"
+                          icon={<Trash2 size={14} />}
+                          onClick={async () => {
+                            await removeInviteEmail(inv.email);
+                            await refreshAll();
+                            notify(`Removed ${inv.email}`);
+                          }}
+                        />
+                      </div>
                     </div>
-                    <Button
-                      title="Remove"
-                      size="s"
-                      variant="ghost"
-                      icon={<Trash2 size={14} />}
-                      onClick={async () => {
-                        await removeInviteEmail(inv.email);
-                        await refreshAll();
-                        notify(`Removed ${inv.email}`);
-                      }}
-                    />
-                  </div>
-                </Card>
-              ))}
+                  </Card>
+                );
+              })}
             </div>
           </div>
         )}
@@ -248,7 +295,10 @@ export const AdminDashboard = ({
                     <div style={{ display: 'flex', gap: '12px', alignItems: 'center', minWidth: 0 }}>
                       <img src={m.poster_url} alt={m.title} className="admin-thumb" />
                       <div style={{ minWidth: 0 }}>
-                        <Text variant="h3">{m.title}</Text>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <Text variant="h3">{m.title}</Text>
+                          {m.trailer_url && <StatusStamp label="TRAILER READY" tone="sage" />}
+                        </div>
                         <Text variant="caption" muted>
                           {m.genre} • {m.schedules.map((s) => s.label).join(', ')} • Host: {m.host_name}
                         </Text>
@@ -345,14 +395,14 @@ export const AdminDashboard = ({
             </label>
           </div>
           <TextInput label="Showtime (24h)" type="time" required value={mTime} onChange={(e) => setMTime(e.target.value)} />
-          <TextInput label="Poster URL" type="url" value={mPoster} onChange={(e) => setMPoster(e.target.value)} placeholder="https://..." />
+          <TextInput label="Poster URL (optional — auto-enriched if blank)" type="url" value={mPoster} onChange={(e) => setMPoster(e.target.value)} placeholder="https://..." />
           <label className="cc-select-field">
             <span>Description</span>
             <textarea rows={2} value={mDesc} onChange={(e) => setMDesc(e.target.value)} />
           </label>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
             <Button title="Cancel" variant="secondary" onClick={() => setMovieModalOpen(false)} />
-            <Button type="submit" title="Save Movie" />
+            <Button type="submit" title="Save & Enrich Media" />
           </div>
         </form>
       </BottomSheetModal>

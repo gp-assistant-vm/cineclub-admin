@@ -33,22 +33,68 @@ export async function verifyAdminEmail(emailInput: string): Promise<{ ok: boolea
 export async function listInvitedEmails(): Promise<InvitedEmail[]> {
   const { data } = await supabase
     .from('invited_emails')
-    .select('*')
+    .select('email, invited_by, invite_token, status, full_name, created_at')
     .order('created_at', { ascending: false });
   return (data || []) as InvitedEmail[];
 }
 
 export async function addInviteEmail(email: string, invitedBy: string): Promise<{ error?: string }> {
   const clean = email.trim().toLowerCase();
-  const { error } = await supabase
-    .from('invited_emails')
-    .upsert({ email: clean, invited_by: invitedBy }, { onConflict: 'email' });
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(12)))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+
+  const { error } = await supabase.from('invited_emails').upsert(
+    {
+      email: clean,
+      invited_by: invitedBy,
+      invite_token: token,
+      status: 'pending',
+    },
+    { onConflict: 'email' },
+  );
   return { error: error?.message };
 }
 
 export async function removeInviteEmail(email: string): Promise<{ error?: string }> {
   const { error } = await supabase.from('invited_emails').delete().eq('email', email);
   return { error: error?.message };
+}
+
+export async function enrichMovieMedia(
+  title: string,
+  existingPoster?: string,
+): Promise<{ posterUrl: string; trailerUrl: string }> {
+  const queries = [title.trim(), title.split(':')[0].trim()].filter(Boolean);
+  for (const q of queries) {
+    try {
+      const res = await fetch(
+        `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=movie&entity=movie&limit=5`,
+      );
+      const data = await res.json();
+      const hits = (data.results || []) as Array<{
+        artworkUrl100?: string;
+        previewUrl?: string;
+      }>;
+      const hit = hits.find((h) => h.previewUrl && h.artworkUrl100) || hits[0];
+      if (hit) {
+        return {
+          posterUrl:
+            existingPoster ||
+            (hit.artworkUrl100 ? hit.artworkUrl100.replace('100x100bb', '600x900bb') : ''),
+          trailerUrl:
+            hit.previewUrl ||
+            `https://www.youtube.com/results?search_query=${encodeURIComponent(`${title} official trailer`)}`,
+        };
+      }
+    } catch {
+      // try next variant
+    }
+  }
+  return {
+    posterUrl: existingPoster || '',
+    trailerUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${title} official trailer`)}`,
+  };
 }
 
 export async function listMovies(): Promise<MovieEventRow[]> {
@@ -61,7 +107,9 @@ export async function listMovies(): Promise<MovieEventRow[]> {
 
 export async function updateMovie(
   id: string,
-  patch: Partial<Pick<MovieEventRow, 'title' | 'genre' | 'description' | 'poster_url' | 'schedules'>>,
+  patch: Partial<
+    Pick<MovieEventRow, 'title' | 'genre' | 'description' | 'poster_url' | 'trailer_url' | 'schedules'>
+  >,
 ): Promise<{ error?: string }> {
   const { error } = await supabase.from('movie_events').update(patch).eq('id', id);
   return { error: error?.message };
@@ -72,6 +120,7 @@ export async function createMovie(params: {
   genre: string;
   description: string;
   poster_url: string;
+  trailer_url?: string;
   schedules: MovieSchedule[];
   host_email: string;
 }): Promise<{ error?: string }> {

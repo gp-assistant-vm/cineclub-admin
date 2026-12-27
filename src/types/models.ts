@@ -1,6 +1,9 @@
 export interface InvitedEmail {
   email: string;
   invited_by: string | null;
+  invite_token: string | null;
+  status: 'pending' | 'active';
+  full_name: string | null;
   created_at: string;
 }
 
@@ -19,6 +22,7 @@ export interface MovieEventRow {
   is_community: boolean;
   description: string;
   poster_url: string;
+  trailer_url: string;
   schedules: MovieSchedule[];
   created_at: string;
 }
