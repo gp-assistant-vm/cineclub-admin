@@ -93,14 +93,15 @@ export async function enrichMovieMedia(
   for (const q of queries) {
     try {
       const res = await fetch(
-        `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=movie&entity=movie&limit=5`,
+        `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&country=us&limit=15`,
       );
       const data = await res.json();
       const hits = (data.results || []) as Array<{
         artworkUrl100?: string;
         previewUrl?: string;
       }>;
-      const hit = hits.find((h) => h.previewUrl && h.artworkUrl100) || hits[0];
+      const movies = hits.filter((h: any) => h.kind === 'feature-movie');
+      const hit = movies.find((h) => h.previewUrl && h.artworkUrl100) || movies[0] || hits.find((h) => h.artworkUrl100);
       if (hit) {
         return {
           posterUrl:
