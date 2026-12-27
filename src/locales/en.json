@@ -54,5 +54,6 @@
   "movies.saveBtn": "Save & Enrich Media",
   "reservations.empty": "No seat reservations recorded yet.",
   "reservations.seat": "Seat",
-  "reservations.releaseBtn": "Release"
+  "reservations.releaseBtn": "Release",
+  "post.slotTaken": "This date & time slot is already taken by another movie."
 }

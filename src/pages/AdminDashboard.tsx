@@ -65,7 +65,17 @@ export const AdminDashboard = ({
   const [mDesc, setMDesc] = useState('');
   const [mPoster, setMPoster] = useState('');
   const [mTime, setMTime] = useState('20:00');
-  const [mDay, setMDay] = useState<'today' | 'tomorrow' | 'weekend'>('today');
+  const todayIso = new Date().toISOString().split('T')[0];
+  const [mDate, setMDate] = useState(todayIso);
+
+  const pickedAdminDate = new Date(`${mDate}T12:00:00`);
+  const adminDateLabel = pickedAdminDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const adminCandidateLabel = `${adminDateLabel} ${mTime}`;
+  const isAdminSlotTaken = movies.some(
+    (m) =>
+      m.id !== editingMovie?.id &&
+      m.schedules.some((s) => s.label === adminCandidateLabel || (s.time === mTime && (s.label.includes(adminDateLabel) || (mDate === todayIso && s.day === 'today')))),
+  );
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -122,7 +132,7 @@ export const AdminDashboard = ({
     setMGenre('Action');
     setMDesc('');
     setMPoster('');
-    setMDay('today');
+    setMDate(todayIso);
     setMTime('20:00');
     setMovieModalOpen(true);
   };
@@ -133,16 +143,21 @@ export const AdminDashboard = ({
     setMGenre(m.genre);
     setMDesc(m.description || '');
     setMPoster(m.poster_url);
-    setMDay(m.schedules[0]?.day || 'today');
+    setMDate(todayIso);
     setMTime(m.schedules[0]?.time || '20:00');
     setMovieModalOpen(true);
   };
 
   const handleSaveMovie = async (e: FormEvent) => {
     e.preventDefault();
-    const dayPrefix =
-      mDay === 'today' ? t('movies.dayToday') : mDay === 'tomorrow' ? t('movies.dayTomorrow') : t('movies.dayWeekend');
-    const schedules = [{ day: mDay, time: mTime, label: `${dayPrefix} ${mTime}` }];
+    if (isAdminSlotTaken) return;
+    const picked = new Date(`${mDate}T12:00:00`);
+    const todayMid = new Date(`${todayIso}T12:00:00`);
+    const diffDays = Math.round((picked.getTime() - todayMid.getTime()) / 86400000);
+    const derivedDay: 'today' | 'tomorrow' | 'weekend' =
+      diffDays <= 0 ? 'today' : diffDays === 1 ? 'tomorrow' : 'weekend';
+    const dateLabel = picked.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const schedules = [{ day: derivedDay, time: mTime, label: `${dateLabel} ${mTime}` }];
 
     const enriched = await enrichMovieMedia(mTitle.trim(), mPoster.trim());
     const finalPoster =
@@ -413,14 +428,14 @@ export const AdminDashboard = ({
                 <option value="Horror">Horror</option>
               </select>
             </label>
-            <label className="cc-select-field">
-              <span>{t('movies.fieldDay')}</span>
-              <select value={mDay} onChange={(e) => setMDay(e.target.value as 'today' | 'tomorrow' | 'weekend')}>
-                <option value="today">{t('movies.dayToday')}</option>
-                <option value="tomorrow">{t('movies.dayTomorrow')}</option>
-                <option value="weekend">{t('movies.dayWeekend')}</option>
-              </select>
-            </label>
+            <TextInput
+              label={t('movies.fieldDay')}
+              type="date"
+              min={todayIso}
+              required
+              value={mDate}
+              onChange={(e) => setMDate(e.target.value)}
+            />
           </div>
           <TextInput label={t('movies.fieldTime')} type="time" required value={mTime} onChange={(e) => setMTime(e.target.value)} />
           <TextInput label={t('movies.fieldPoster')} type="url" value={mPoster} onChange={(e) => setMPoster(e.target.value)} placeholder="https://..." />
@@ -428,9 +443,10 @@ export const AdminDashboard = ({
             <span>{t('movies.fieldDesc')}</span>
             <textarea rows={2} value={mDesc} onChange={(e) => setMDesc(e.target.value)} />
           </label>
+          {isAdminSlotTaken && <div className="cc-error-box">{t('post.slotTaken')}</div>}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
             <Button title={t('movies.cancelBtn')} variant="secondary" onClick={() => setMovieModalOpen(false)} />
-            <Button type="submit" title={t('movies.saveBtn')} />
+            <Button type="submit" title={t('movies.saveBtn')} disabled={isAdminSlotTaken} />
           </div>
         </form>
       </BottomSheetModal>

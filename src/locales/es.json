@@ -54,5 +54,6 @@
   "movies.saveBtn": "Guardar y Enriquecer Media",
   "reservations.empty": "Aún no hay reservaciones registradas.",
   "reservations.seat": "Asiento",
-  "reservations.releaseBtn": "Liberar"
+  "reservations.releaseBtn": "Liberar",
+  "post.slotTaken": "Este horario ya está ocupado por otra película."
 }
