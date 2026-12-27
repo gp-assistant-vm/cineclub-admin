@@ -17,6 +17,27 @@ export function setStoredAdmin(email: string | null): void {
   else localStorage.removeItem(ADMIN_KEY);
 }
 
+export async function sendEmailViaResend(params: {
+  to: string;
+  subject: string;
+  html: string;
+}): Promise<{ ok: boolean; id?: string; error?: string }> {
+  try {
+    const res = await fetch('/api/send-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      return { ok: false, error: data.error || 'Email failed' };
+    }
+    return { ok: true, id: data.id };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Network error' };
+  }
+}
+
 export async function verifyAdminEmail(emailInput: string): Promise<{ ok: boolean; error?: string }> {
   const email = emailInput.trim().toLowerCase();
   const { data, error } = await supabase
@@ -38,7 +59,10 @@ export async function listInvitedEmails(): Promise<InvitedEmail[]> {
   return (data || []) as InvitedEmail[];
 }
 
-export async function addInviteEmail(email: string, invitedBy: string): Promise<{ error?: string }> {
+export async function addInviteEmail(
+  email: string,
+  invitedBy: string,
+): Promise<{ token?: string; error?: string }> {
   const clean = email.trim().toLowerCase();
   const token = Array.from(crypto.getRandomValues(new Uint8Array(12)))
     .map((b) => b.toString(16).padStart(2, '0'))
@@ -53,7 +77,7 @@ export async function addInviteEmail(email: string, invitedBy: string): Promise<
     },
     { onConflict: 'email' },
   );
-  return { error: error?.message };
+  return { token, error: error?.message };
 }
 
 export async function removeInviteEmail(email: string): Promise<{ error?: string }> {

@@ -32,6 +32,7 @@ import {
   listMovies,
   listReservations,
   removeInviteEmail,
+  sendEmailViaResend,
   updateMovie,
 } from '~/services/adminApi';
 import type { InvitedEmail, MovieEventRow, ReservationRow } from '~/types';
@@ -66,7 +67,7 @@ export const AdminDashboard = ({
 
   const notify = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 3200);
+    setTimeout(() => setToast(''), 3800);
   };
 
   const refreshAll = useCallback(async () => {
@@ -85,17 +86,37 @@ export const AdminDashboard = ({
     refreshAll();
   }, [refreshAll]);
 
+  const sendInviteEmail = async (email: string, inviteLink: string) => {
+    const res = await sendEmailViaResend({
+      to: email,
+      subject: 'You are invited to CineClub!',
+      html: `
+        <h2>Welcome to CineClub</h2>
+        <p>You have been invited to join CineClub movie screenings.</p>
+        <p><a href="${inviteLink}">Click here to complete your profile and set your password</a></p>
+        <p>Or paste this link: ${inviteLink}</p>
+      `,
+    });
+    if (res.ok) {
+      notify(`Invite email sent to ${email} via Resend!`);
+    } else {
+      notify(`Invite saved! Resend note: ${res.error}`);
+    }
+  };
+
   const handleAddInvite = async (e: FormEvent) => {
     e.preventDefault();
     if (!newInviteEmail.trim()) return;
-    const { error } = await addInviteEmail(newInviteEmail, adminEmail);
+    const clean = newInviteEmail.trim().toLowerCase();
+    const { token, error } = await addInviteEmail(clean, adminEmail);
     if (error) {
       notify(`Error: ${error}`);
       return;
     }
     setNewInviteEmail('');
     await refreshAll();
-    notify('Invitation created! Copy or send the invite link below.');
+    const inviteLink = token ? `${WEB_APP_URL}/?invite=${token}` : WEB_APP_URL;
+    await sendInviteEmail(clean, inviteLink);
   };
 
   const openCreateMovie = () => {
@@ -170,7 +191,7 @@ export const AdminDashboard = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <Film size={20} color="#f5c518" />
             <Text variant="h2">CineClub Admin</Text>
-            <StatusStamp label="LIVE DB" tone="sage" />
+            <StatusStamp label="LIVE DB + RESEND" tone="sage" />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Button title="Refresh" size="s" variant="secondary" icon={<RefreshCw size={14} />} onClick={refreshAll} />
@@ -221,7 +242,7 @@ export const AdminDashboard = ({
                     onChange={(e) => setNewInviteEmail(e.target.value)}
                   />
                 </div>
-                <Button type="submit" title="Create Invite Link" icon={<UserPlus size={16} />} />
+                <Button type="submit" title="Invite & Send Email" icon={<UserPlus size={16} />} />
               </form>
             </Card>
 
@@ -256,12 +277,13 @@ export const AdminDashboard = ({
                             notify(`Copied invite link for ${inv.email}`);
                           }}
                         />
-                        <a
-                          href={`mailto:${inv.email}?subject=${encodeURIComponent('You are invited to CineClub!')}&body=${encodeURIComponent(`Hi! Accept your CineClub invitation and complete your profile here:\n${inviteLink}`)}`}
-                          style={{ textDecoration: 'none' }}
-                        >
-                          <Button title="Email" size="s" variant="secondary" icon={<Mail size={14} />} />
-                        </a>
+                        <Button
+                          title="Send Email"
+                          size="s"
+                          variant="secondary"
+                          icon={<Mail size={14} />}
+                          onClick={() => sendInviteEmail(inv.email, inviteLink)}
+                        />
                         <Button
                           title="Remove"
                           size="s"
