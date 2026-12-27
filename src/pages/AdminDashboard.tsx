@@ -89,13 +89,8 @@ export const AdminDashboard = ({
   const sendInviteEmail = async (email: string, inviteLink: string) => {
     const res = await sendEmailViaResend({
       to: email,
-      subject: 'You are invited to CineClub!',
-      html: `
-        <h2>Welcome to CineClub</h2>
-        <p>You have been invited to join CineClub movie screenings.</p>
-        <p><a href="${inviteLink}">Click here to complete your profile and set your password</a></p>
-        <p>Or paste this link: ${inviteLink}</p>
-      `,
+      subject: 'CineClub Screening Invitation',
+      html: `<p>Hi! You are invited to CineClub movie screenings.</p><p>Open your invite: <a href="${inviteLink}">${inviteLink}</a></p>`,
     });
     if (res.ok) {
       notify(`Invite email sent to ${email}!`);
