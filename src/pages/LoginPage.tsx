@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { KeyRound, Mail, ShieldCheck } from 'lucide-react';
+import { KeyRound, Mail } from 'lucide-react';
 import { Button, Card, StatusStamp, Text, TextInput } from '~/components';
 import { sendEmailViaResend, setStoredAdmin, verifyAdminEmail } from '~/services/adminApi';
 
@@ -12,22 +12,8 @@ export const LoginPage = ({ onLogin }: { onLogin: (email: string) => void }) => 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleDirectSignIn = async (e: FormEvent) => {
+  const handleSendOtp = async (e: FormEvent) => {
     e.preventDefault();
-    setError('');
-    setLoading(true);
-    const res = await verifyAdminEmail(email);
-    setLoading(false);
-    if (!res.ok) {
-      setError(res.error || 'Access denied.');
-      return;
-    }
-    const clean = email.trim().toLowerCase();
-    setStoredAdmin(clean);
-    onLogin(clean);
-  };
-
-  const handleSendOtp = async () => {
     setError('');
     setInfo('');
     setLoading(true);
@@ -47,12 +33,12 @@ export const LoginPage = ({ onLogin }: { onLogin: (email: string) => void }) => 
     setLoading(false);
 
     if (!mailRes.ok) {
-      setError(`Resend: ${mailRes.error}`);
+      setError(`Could not send OTP: ${mailRes.error}`);
       return;
     }
     setExpectedOtp(code);
     setOtpSent(true);
-    setInfo(`1-time code sent to ${email.trim().toLowerCase()} via Resend!`);
+    setInfo(`1-time code sent to ${email.trim().toLowerCase()}!`);
   };
 
   const handleVerifyOtp = (e: FormEvent) => {
@@ -71,7 +57,7 @@ export const LoginPage = ({ onLogin }: { onLogin: (email: string) => void }) => 
       <Card elevated style={{ width: '100%', maxWidth: '420px', padding: '24px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
           <Text variant="h2">CineClub Admin</Text>
-          <StatusStamp label="SUPABASE + RESEND" tone="sage" />
+          <StatusStamp label="OTP REQUIRED" tone="sage" />
         </div>
         <Text variant="eyebrow" accent style={{ marginBottom: '4px' }}>
           OPERATOR CONSOLE
@@ -80,7 +66,7 @@ export const LoginPage = ({ onLogin }: { onLogin: (email: string) => void }) => 
           Admin Sign In
         </Text>
         <Text variant="body" muted style={{ marginBottom: '18px' }}>
-          Manage invited emails, movie events, and live seat reservations.
+          Enter your admin email to receive a mandatory 1-time verification code.
         </Text>
 
         {info && (
@@ -90,7 +76,7 @@ export const LoginPage = ({ onLogin }: { onLogin: (email: string) => void }) => 
         )}
 
         {!otpSent ? (
-          <form onSubmit={handleDirectSignIn} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <form onSubmit={handleSendOtp} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <TextInput
               label="Admin Email"
               type="email"
@@ -102,20 +88,10 @@ export const LoginPage = ({ onLogin }: { onLogin: (email: string) => void }) => 
             {error && <div className="cc-error-box">{error}</div>}
             <Button
               type="submit"
-              title={loading ? 'Verifying...' : 'Open Admin Panel'}
+              title={loading ? 'Sending 1-Time Code...' : 'Send 1-Time Code'}
               fullWidth
               disabled={loading}
-              icon={<ShieldCheck size={17} />}
-            />
-            <Button
-              type="button"
-              variant="secondary"
-              size="s"
-              title="Send 1-Time OTP via Resend"
-              fullWidth
-              disabled={loading}
-              onClick={handleSendOtp}
-              icon={<Mail size={15} />}
+              icon={<Mail size={17} />}
             />
           </form>
         ) : (
@@ -129,15 +105,16 @@ export const LoginPage = ({ onLogin }: { onLogin: (email: string) => void }) => 
               placeholder="123456"
             />
             {error && <div className="cc-error-box">{error}</div>}
-            <Button type="submit" title="Verify & Enter" fullWidth icon={<KeyRound size={17} />} />
+            <Button type="submit" title="Verify & Enter Admin Panel" fullWidth icon={<KeyRound size={17} />} />
             <Button
               type="button"
               variant="ghost"
               size="s"
-              title="Back"
+              title="Use Different Email"
               fullWidth
               onClick={() => {
                 setOtpSent(false);
+                setOtpInput('');
                 setError('');
               }}
             />
