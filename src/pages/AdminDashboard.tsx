@@ -68,14 +68,29 @@ export const AdminDashboard = ({
   const todayIso = new Date().toISOString().split('T')[0];
   const [mDate, setMDate] = useState(todayIso);
 
+  const toMinutes = (hhmm: string) => {
+    const [h, m] = hhmm.split(':').map((n) => parseInt(n, 10) || 0);
+    return h * 60 + m;
+  };
   const pickedAdminDate = new Date(`${mDate}T12:00:00`);
   const adminDateLabel = pickedAdminDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  const adminCandidateLabel = `${adminDateLabel} ${mTime}`;
-  const isAdminSlotTaken = movies.some(
-    (m) =>
-      m.id !== editingMovie?.id &&
-      m.schedules.some((s) => s.label === adminCandidateLabel || (s.time === mTime && (s.label.includes(adminDateLabel) || (mDate === todayIso && s.day === 'today')))),
-  );
+  const adminCandidateMins = toMinutes(mTime);
+  let adminConflict: { title: string; time: string } | null = null;
+  for (const m of movies) {
+    if (m.id === editingMovie?.id) continue;
+    for (const s of m.schedules) {
+      const sameDay =
+        (s as { date?: string }).date === mDate ||
+        s.label.includes(adminDateLabel) ||
+        (mDate === todayIso && s.day === 'today');
+      if (sameDay && Math.abs(adminCandidateMins - toMinutes(s.time)) < 180) {
+        adminConflict = { title: m.title, time: s.time };
+        break;
+      }
+    }
+    if (adminConflict) break;
+  }
+  const isAdminSlotTaken = Boolean(adminConflict);
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -157,7 +172,7 @@ export const AdminDashboard = ({
     const derivedDay: 'today' | 'tomorrow' | 'weekend' =
       diffDays <= 0 ? 'today' : diffDays === 1 ? 'tomorrow' : 'weekend';
     const dateLabel = picked.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    const schedules = [{ day: derivedDay, time: mTime, label: `${dateLabel} ${mTime}` }];
+    const schedules = [{ day: derivedDay, date: mDate, time: mTime, label: `${dateLabel} ${mTime}` } as any];
 
     const enriched = await enrichMovieMedia(mTitle.trim(), mPoster.trim());
     const finalPoster =
@@ -443,7 +458,7 @@ export const AdminDashboard = ({
             <span>{t('movies.fieldDesc')}</span>
             <textarea rows={2} value={mDesc} onChange={(e) => setMDesc(e.target.value)} />
           </label>
-          {isAdminSlotTaken && <div className="cc-error-box">{t('post.slotTaken')}</div>}
+          {adminConflict && <div className="cc-error-box">{t('post.slotTaken', adminConflict)}</div>}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
             <Button title={t('movies.cancelBtn')} variant="secondary" onClick={() => setMovieModalOpen(false)} />
             <Button type="submit" title={t('movies.saveBtn')} disabled={isAdminSlotTaken} />

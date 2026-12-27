@@ -55,5 +55,5 @@
   "reservations.empty": "No seat reservations recorded yet.",
   "reservations.seat": "Seat",
   "reservations.releaseBtn": "Release",
-  "post.slotTaken": "This date & time slot is already taken by another movie."
+  "post.slotTaken": "Conflicts with \"{title}\" ({time}): screenings must be at least 3 hours apart."
 }

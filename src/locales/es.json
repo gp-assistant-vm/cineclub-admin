@@ -55,5 +55,5 @@
   "reservations.empty": "Aún no hay reservaciones registradas.",
   "reservations.seat": "Asiento",
   "reservations.releaseBtn": "Liberar",
-  "post.slotTaken": "Este horario ya está ocupado por otra película."
+  "post.slotTaken": "Conflicto con \"{title}\" ({time}): debe haber al menos 3 horas entre funciones."
 }
